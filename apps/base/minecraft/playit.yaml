@@ -25,7 +25,7 @@ spec:
 
       containers:
         - name: playit
-          image: ghcr.io/playit-cloud/playit-agent:2.0.2
+          image: ghcr.io/playit-cloud/playit-agent:2.1.0
           imagePullPolicy: IfNotPresent
 
           env:
