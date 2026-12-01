@@ -13,7 +13,7 @@ The intended configuration is:
 | Setting | Value |
 | --- | --- |
 | Platform | `forgejo` |
-| Endpoint | `http://forgejo.caliconet.lab:3002/api/v1/` |
+| Endpoint | `https://forgejo.caliconet.lab/api/v1/` |
 | Repository | `NovaLabs/lovelace-cluster` |
 | Author | `Lovelace Renovate Bot <renovate-bot@caliconet.lab>` |
 | Schedule | Hourly |
@@ -42,21 +42,28 @@ If the Caddy root CA changes, verify the replacement certificate's fingerprint, 
 
 ### Forgejo OCI registry
 
-The Forgejo OCI registry currently serves HTTP on
-`forgejo.caliconet.lab:3002`, while the Git and token endpoints
-are available over HTTPS through Caddy.
+The desired Forgejo OCI registry endpoint is
+`https://forgejo.caliconet.lab` through Caddy.
 
-The self-hosted `RENOVATE_HOST_RULES` configuration enables
-`insecureRegistry` for the Forgejo Docker datasource so that
-Renovate does not attempt HTTPS against port 3002.
+The Forgejo API also uses HTTPS through the same reverse proxy.
 
-The registry returns a standard Docker V2 Bearer authentication
-challenge. If private image lookups still fail, configure
+Renovate retains its existing Node.js and Git subprocess CA trust
+configuration. The legacy `insecureRegistry` host rule is removed
+from the desired configuration.
+
+The registry advertises its standard Docker V2 Bearer authentication
+challenge with an HTTPS token endpoint.
+
+If private image lookups require additional authentication, configure
 registry-specific read credentials using a SOPS-encrypted Secret.
-Do not store credentials in this ConfigMap.
+Do not store credentials in the ConfigMap.
 
-Long term, migrate the OCI registry to HTTPS through Caddy
-and remove the insecure registry exception.
+Validate scheduled Renovate operation, repository access and Docker
+datasource lookups after Flux reconciles the transport changes.
+
+The legacy Forgejo HTTP publication remains temporarily available
+during migration. Do not retire it until all identified consumers
+have passed acceptance.
 
 ## Repository configuration
 
