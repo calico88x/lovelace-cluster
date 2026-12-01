@@ -5,7 +5,7 @@ metadata:
     namespace: radio
 type: kubernetes.io/dockerconfigjson
 stringData:
-    .dockerconfigjson: ENC[AES256_GCM,data:m68I8hESczFW6g4w0yZY7BUVe/I3VIj32LMKhZ114y4N38s+FLc1lKTjQRUnCjHosIDXbyouaXHGa5oKtk36CbesZYl9RzbAdHjz4C3R2frzMZs4CdeuJmHIpDGzV0lCbbIkRW6nPXWHuP6coFGYiKgs3PlYE50yGo+OlPD6Vla1BhIZyP1GCYUfeP2n7bDig4zRvURP,iv:FmRULcyWVtP//QHNVZM98oI0WXk+XEXdW7lSSaZwyUs=,tag:f/vTIac2zLeQTNB5e9NMfw==,type:str]
+    .dockerconfigjson: ENC[AES256_GCM,data:c+fNZRHuKQwqP79SEYTHVMyNskd4KUFNPVoeoeMPLz2jsrJpz27/qEY6Y8xAMDFIqCYyUS8C1fYrsRHyyqi+KCGiUwCFzRIZmqORsDRj8PBG5xIB+3ROSq0Qa6EksD2Cl6AymlPiKeWnVSBFZouOh7Cn8onYd+LFWfJmSx1YxGJLEKc9Usc/RGYBdAtcid6ysDtTmynjbAugdFvvHky4HIMHN9IYfXBXGjj8/u4QPk7q3vbJQv9oZUR16XEcnVEcQr3OoLI7vdJsv2np4732FD1YhF4=,iv:ArvbsbnEYxRnGpFu04f2q77NZMIukKMJfNkCx8E6KWo=,tag:kyzDvnWTCxxRSLBHMaPoUg==,type:str]
 sops:
     age:
         - enc: |
@@ -18,6 +18,6 @@ sops:
             -----END AGE ENCRYPTED FILE-----
           recipient: age1jtcsfjakcl2pfnl78ss0l4dgfk0vyfdqel2u95x67p809c3eyfrs0u6xt2
     encrypted_regex: ^(data|stringData)$
-    lastmodified: "2026-09-15T01:47:07Z"
-    mac: ENC[AES256_GCM,data:ioQFnl5YbkoK9nj4yYJiUACKM9L6/g6uIhUqX8OAQgAGQeXYxPx/QeIEy/4T7MDE9sp54uCubcPVDcQWtEIUUejsQL8+gfO+aRsSH8rmVIcQZTmZBkI8Cjs4mOgqqkroc2LzFqGnzh5cmYJj8Y6c9It8DIFc2j1yMjSt+VOYddo=,iv:u3L9Ff7nnc8MfSVy/PQBMTzKfbfyS0Oq7Y54bPyO2BQ=,tag:aBMq0Aijs2/gKOrEHwbC7g==,type:str]
+    lastmodified: "2026-12-01T01:47:05Z"
+    mac: ENC[AES256_GCM,data:wbj6JhZj9AESQSY/nB+zVb1s7XTnABNISRgKZ1v3qGT/ebN1/ELt5I44EmmzeE54wTdM4JrOTpGZ+dFfjNJGZVrG6JhBn1JEC0rhVkE0qGHrWK91bB4K4KZ0FGnZwH1AMtH+DRVDVVmwfu46/fxBF5wA6efMpWSVCToG+oXxIeY=,iv:1kBvR4Aj2YsXN82P6cFUECGMzsnP05UdR0oXRTvjEPc=,tag:S18TNBQm3lu5KKt0EVucKQ==,type:str]
     version: 3.13.2

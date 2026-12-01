@@ -28,7 +28,7 @@ spec:
 
           containers:
             - name: sync
-              image: forgejo.caliconet.lab:3002/novalabs/lovelace-cluster/radio-library-sync@sha256:8857ffc7d9f028d9a46145ce62903d967aa0bc450ea60ad0b519a2f4261e9f1a
+              image: forgejo.caliconet.lab/novalabs/lovelace-cluster/radio-library-sync@sha256:8857ffc7d9f028d9a46145ce62903d967aa0bc450ea60ad0b519a2f4261e9f1a
               imagePullPolicy: IfNotPresent
 
               volumeMounts:

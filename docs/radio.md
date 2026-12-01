@@ -434,7 +434,7 @@ Build from the image directory on a Docker-capable host:
 
 ```bash
 docker build \
-  -t forgejo.caliconet.lab:3002/novalabs/lovelace-cluster/radio-library-sync:<version> \
+  -t forgejo.caliconet.lab/novalabs/lovelace-cluster/radio-library-sync:<version> \
   .
 ```
 
@@ -445,7 +445,7 @@ TESTDIR=$(mktemp -d)
 
 docker run --rm \
   -v "$TESTDIR:/library" \
-  forgejo.caliconet.lab:3002/novalabs/lovelace-cluster/radio-library-sync:<version>
+  forgejo.caliconet.lab/novalabs/lovelace-cluster/radio-library-sync:<version>
 
 rm -rf "$TESTDIR"
 ```
@@ -466,7 +466,7 @@ read -rsp "Forgejo token: " FORGEJO_TOKEN
 echo
 
 printf '%s' "$FORGEJO_TOKEN" |
-  docker login forgejo.caliconet.lab:3002 \
+  docker login forgejo.caliconet.lab \
     --username <forgejo-user> \
     --password-stdin
 
@@ -477,7 +477,7 @@ Push:
 
 ```bash
 docker push \
-  forgejo.caliconet.lab:3002/novalabs/lovelace-cluster/radio-library-sync:<version>
+  forgejo.caliconet.lab/novalabs/lovelace-cluster/radio-library-sync:<version>
 ```
 
 Record the returned `sha256:` digest, then update `apps/staging/radio/library-sync-cronjob.yaml` to the new digest through the normal pull-request workflow.
@@ -485,63 +485,102 @@ Record the returned `sha256:` digest, then update `apps/staging/radio/library-sy
 After publishing, log out if the build host does not need persistent registry credentials:
 
 ```bash
-docker logout forgejo.caliconet.lab:3002
+docker logout forgejo.caliconet.lab
 ```
 
 The package-write credential used for publishing should be separate from the package-read credential used by Kubernetes.
 
 ## Forgejo registry transport configuration
 
-The Forgejo registry currently listens over HTTP on the internal registry endpoint.
+The desired OCI registry endpoint is `https://forgejo.caliconet.lab`
+through the centralized DockerLXC Caddy reverse proxy.
+
+Git repository operations continue to use SSH on TCP 2222.
+Git LFS object transfers use HTTPS through Caddy with the existing
+URL-scoped Git certificate trust configuration.
+
+These are independent transport and authentication layers.
 
 ### Docker build host
 
-Docker must permit the registry as an insecure registry:
+On Linux Docker Engine build hosts, install the verified public
+DockerLXC Caddy root certificate at:
 
-```json
-{
-  "insecure-registries": [
-    "forgejo.caliconet.lab:3002"
-  ]
-}
-```
+    /etc/docker/certs.d/forgejo.caliconet.lab/ca.crt
 
-Validate before restarting Docker:
+Verify its SHA-256 fingerprint against the documented Forgejo HTTPS
+trust anchor before installation.
 
-```bash
-sudo dockerd --validate --config-file=/etc/docker/daemon.json
-```
+Other Docker platforms must configure the equivalent trusted registry
+CA using their supported certificate management procedure.
+
+Use the registry hostname without an explicit port in image tags,
+Docker login commands and image publishing commands.
+
+Do not disable TLS verification or configure the replacement HTTPS
+registry as insecure.
+
+Retain the existing HTTP registry exception during migration until
+authenticated HTTPS publishing is validated. Remove that exception
+during final legacy transport cleanup.
 
 ### k3s worker
 
-k3s/containerd requires:
+The radio synchronization workload is scheduled on k8s-worker-01.
+The worker uses registry-specific CA trust without modifying the
+system-wide certificate trust store.
 
-```yaml
-# /etc/rancher/k3s/registries.yaml
-mirrors:
-  "forgejo.caliconet.lab:3002":
-    endpoint:
-      - "http://forgejo.caliconet.lab:3002"
-```
+The verified public CA is installed at:
 
-After changing this file:
+    /etc/rancher/k3s/certs/forgejo-caddy-root-ca.crt
 
-```bash
-sudo systemctl restart k3s-agent
-```
+The transitional configuration in `/etc/rancher/k3s/registries.yaml`
+is:
 
-Then verify from the control plane:
+    mirrors:
+      "forgejo.caliconet.lab:3002":
+        endpoint:
+          - "http://forgejo.caliconet.lab:3002"
 
-```bash
-kubectl get nodes
-```
+    configs:
+      "forgejo.caliconet.lab":
+        tls:
+          ca_file: /etc/rancher/k3s/certs/forgejo-caddy-root-ca.crt
 
-The worker should return `Ready`.
+Back up the existing configuration before editing it.
 
-Containerd transport configuration and Kubernetes registry authentication are separate concerns:
+Activate configuration changes by restarting only the affected
+K3s agent:
 
-- `registries.yaml` tells containerd to use HTTP for this registry
-- `radio-registry-auth` supplies package-read authentication to the Pod
+    sudo systemctl restart k3s-agent
+
+Verify node readiness, container runtime health, generated
+containerd registry configuration and workload continuity.
+
+The November 30, 2026 migration baseline confirmed that the worker
+agent restart preserved all nine existing non-Job Pods, their
+container identities and restart counters.
+
+The control-plane node was not restarted.
+
+Containerd transport and Kubernetes registry authentication remain
+separate concerns:
+
+- `registries.yaml` configures trusted registry transport.
+- `radio-registry-auth` supplies package-read authentication.
+- The existing image digest remains unchanged.
+- The SOPS-encrypted Secret temporarily retains credentials for
+  both registry hostnames.
+
+Remove the legacy HTTP mirror and authentication entry after
+HTTPS image retrieval and scheduled workload acceptance.
+
+A successful Job using a cached image does not independently
+establish successful registry access. Verify authenticated image
+retrieval through HTTPS before retiring the old endpoint.
+
+An unchanged music library takes the reconciliation fast path
+and does not exercise Git LFS object downloads.
 
 ## Public TLS and ingress
 
