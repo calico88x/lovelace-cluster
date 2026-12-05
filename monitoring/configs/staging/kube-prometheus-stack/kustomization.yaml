@@ -3,3 +3,4 @@ kind: Kustomization
 resources:
   - grafana-admin.sops.yaml
   - grafana-tls.sops.yaml
+  - novalabs-cluster-telemetry.yaml
