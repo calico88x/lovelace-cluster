@@ -198,7 +198,95 @@ The server-side dry runs did not persist any cluster changes.
 Native remote-write execution and end-to-end heartbeat
 delivery remain subject to post-deployment acceptance.
 
-Deployment acceptance is pending.
+### Production deployment acceptance
+
+Deployment accepted on 2026-12-05 at approximately 17:57 EST.
+
+| Property | Accepted value |
+| --- | --- |
+| Feature revision | `dc67b2a` |
+| Production revision | `b8bfe4fd3a1061c45e68226a79d92d6e080b96d7` |
+| Forgejo pull request | #151 |
+| Helm release revision | v9 |
+| Helm chart version | 66.2.2 |
+| Source Prometheus version | 2.55.1 |
+| Central Prometheus version | 3.10.0 |
+| Heartbeat series | 1 |
+| Source evaluation interval | 30 seconds |
+
+All five Flux Kustomizations and both HelmReleases reported
+Ready=True.
+
+The Prometheus Operator validated the heartbeat resource.
+Prometheus successfully reloaded its configuration without
+pod replacement or additional container restarts.
+
+The source Prometheus pod UID remained:
+
+    d1e19f27-f4da-410d-9fd6-1dbc164797f9
+
+The central Prometheus container identity, start timestamp
+and restart count remained unchanged.
+
+### End-to-end delivery
+
+Three consecutive central observations confirmed:
+
+- Exactly one Lovelace heartbeat series.
+- Expected cluster and Prometheus source labels.
+- Timestamp progression of 30 seconds.
+- Heartbeat ages of 15.363, 20.400 and 25.431 seconds.
+- Healthy Icecast and Liquidsoap scrape observations.
+- Existing radio metric cardinality preserved.
+
+Central Prometheus continued receiving 17 Icecast series
+and 25 Liquidsoap series during acceptance.
+
+### Historical continuity
+
+Historical radio telemetry was evaluated between
+2026-12-05 22:51:00 UTC and 22:56:00 UTC at five-second
+query resolution.
+
+| Job | Observations | Minimum up | Maximum sample age |
+| --- | ---: | ---: | ---: |
+| icecast | 61/61 | 1 | 25.228s |
+| liquidsoap-metrics | 61/61 | 1 | 28.782s |
+
+No missing observations or failed scrape values were
+detected in the historical acceptance window.
+
+This establishes stored sample continuity at the tested
+resolution, not guaranteed zero transient delivery delay.
+
+### Remote-write queue acceptance
+
+The configuration reload replaced remote-write queue
+identity `123da9` with `744951`.
+
+Post-deployment inspection established:
+
+- Current pending samples: 0.
+- Maximum sampled pending value in the inspection window: 0.
+- Failed sample counter increase: 0.
+- Retried sample counter increase: 0.
+- Highest sent timestamp age: approximately 25.517 seconds.
+- Successful configuration reload status.
+
+No sustained queue accumulation was detected during the
+observed post-deployment window.
+
+### Acceptance boundary
+
+The source heartbeat contract is deployed and accepted.
+
+Central heartbeat-dependent alert rules have not yet been
+activated.
+
+The heartbeat establishes recent source rule evaluation
+and delivery. Independent source reachability monitoring,
+workload availability monitoring and transport security
+remain separate responsibilities.
 
 ## Logging
 
