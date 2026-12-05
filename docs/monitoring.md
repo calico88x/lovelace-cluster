@@ -90,6 +90,116 @@ Lovelace network through OPNsense.
 
 A `curl: (23)` after piping to `head` only means `head` closed the pipe after receiving enough lines; it does not indicate a failed scrape.
 
+## Cluster telemetry heartbeat
+
+Lovelace forwards selected telemetry to central Prometheus
+on DockerLXC through the existing remote-write connection.
+
+The remote-write allowlist permits:
+
+- Metrics from the `icecast` job in the `radio` namespace.
+- Metrics from the `liquidsoap-metrics` job in the `radio` namespace.
+- The dedicated NovaLabs heartbeat for the Lovelace cluster.
+
+Other Kubernetes metrics remain excluded from this pipeline.
+
+### Heartbeat recording contract
+
+The heartbeat is managed by the PrometheusRule resource:
+
+    monitoring/configs/staging/kube-prometheus-stack/novalabs-cluster-telemetry.yaml
+
+| Property | Value |
+| --- | --- |
+| Metric | `novalabs:cluster_heartbeat:timestamp_seconds` |
+| Cluster label | `lovelace` |
+| Evaluation interval | 30 seconds |
+| Expected series | One |
+| Value | Source evaluation Unix timestamp |
+| Destination | DockerLXC central Prometheus |
+
+The recording rule uses `vector(time())` to expose the source
+Prometheus evaluation timestamp.
+
+A fresh heartbeat establishes that the source recording rule
+has recently evaluated and that its observation has reached
+central Prometheus.
+
+It does not establish that all application scrapes succeeded,
+that Kubernetes workloads are available, or that every metric
+has been delivered without delay.
+
+A missing or stale heartbeat cannot independently distinguish
+source Prometheus failure from remote-write transport failure.
+
+### Validation
+
+Render both monitoring Kustomizations before committing:
+
+```bash
+kubectl kustomize monitoring/controllers/staging
+kubectl kustomize monitoring/configs/staging
+```
+
+Execute the remote-write selection regression:
+
+```bash
+python monitoring/tests/test_remote_write.py
+```
+
+After Flux reconciliation, query the following metric in
+both source and central Prometheus:
+
+```promql
+novalabs:cluster_heartbeat:timestamp_seconds{cluster="lovelace"}
+```
+
+Evaluate the observation age:
+
+```promql
+time() - novalabs:cluster_heartbeat:timestamp_seconds{cluster="lovelace"}
+```
+
+Confirm that the timestamp advances over consecutive source
+evaluation intervals and that both existing radio scrape
+observations continue reaching central Prometheus.
+
+### Deployment and rollback
+
+Deploy the source heartbeat contract before activating
+dependent central alert rules.
+
+Central alert evaluation is managed separately in the
+`NovaLabs/dockerlxc-infrastructure` repository.
+
+Rollback through a reviewed Git revert and Flux reconciliation.
+If central alert rules already depend on this contract, remove
+or disable those consumers first.
+
+The existing HTTP remote-write connection is unchanged.
+Transport authentication and TLS modernization remain outside
+the scope of this checkpoint.
+
+### Pre-deployment acceptance
+
+Validated on 2026-12-05 against the Lovelace cluster.
+
+- Baseline revision: `a7d8f96e4c888f68422aa4b4e381173f1fd12012`.
+- Remote-write selection regression: 12/12 passed.
+- Both monitoring Kustomizations rendered successfully.
+- All six core node-pool scheduling constraints preserved.
+- Monitoring controller server-side dry run passed.
+- PrometheusRule server-side dry run passed.
+- Native promtool v2.55.1 recording-rule validation passed.
+- Existing Helm chart version and remote-write destination preserved.
+
+The server-side dry runs did not persist any cluster changes.
+
+Native remote-write execution and end-to-end heartbeat
+delivery remain subject to post-deployment acceptance.
+
+Deployment acceptance is pending.
+
 ## Logging
 
 Grafana Alloy collects Minecraft logs with namespace-scoped RBAC. Both collectors are managed by Flux:

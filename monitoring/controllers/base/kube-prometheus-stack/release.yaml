@@ -60,9 +60,13 @@ spec:
         remoteWrite:
           - url: http://192.168.1.120:9090/api/v1/write
             writeRelabelConfigs:
+              # Preserve radio telemetry and permit the
+              # dedicated Lovelace monitoring heartbeat.
               - sourceLabels:
                   - namespace
                   - job
+                  - __name__
+                  - cluster
                 separator: ";"
-                regex: "radio;(liquidsoap-metrics|icecast)"
+                regex: '(radio;(liquidsoap-metrics|icecast);.*;.*|;;novalabs:cluster_heartbeat:timestamp_seconds;lovelace)'
                 action: keep

@@ -1,0 +1,16 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: novalabs-cluster-telemetry
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: novalabs.cluster.telemetry
+      interval: 30s
+      rules:
+        - record: novalabs:cluster_heartbeat:timestamp_seconds
+          expr: vector(time())
+          labels:
+            cluster: lovelace
