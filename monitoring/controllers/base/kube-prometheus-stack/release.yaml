@@ -60,13 +60,16 @@ spec:
         remoteWrite:
           - url: http://192.168.1.120:9090/api/v1/write
             writeRelabelConfigs:
-              # Preserve radio telemetry and permit the
-              # dedicated Lovelace monitoring heartbeat.
+              # Preserve existing radio telemetry and the
+              # Lovelace heartbeat. Forward only explicitly
+              # selected Kubernetes health metric families.
               - sourceLabels:
                   - namespace
                   - job
                   - __name__
                   - cluster
+                  - service
+                  - endpoint
                 separator: ";"
-                regex: '(radio;(liquidsoap-metrics|icecast);.*;.*|;;novalabs:cluster_heartbeat:timestamp_seconds;lovelace)'
+                regex: '(radio;(liquidsoap-metrics|icecast);[^;]*;[^;]*;[^;]*;[^;]*|;;novalabs:cluster_heartbeat:timestamp_seconds;lovelace;[^;]*;[^;]*|[^;]*;kube-state-metrics;(up|kube_node_status_condition|kube_deployment_spec_replicas|kube_deployment_status_replicas_available|kube_statefulset_replicas|kube_statefulset_status_replicas_ready|kube_daemonset_status_desired_number_scheduled|kube_daemonset_status_number_ready|kube_pod_container_status_waiting_reason|kube_pod_init_container_status_waiting_reason|kube_pod_status_unschedulable|kube_pod_status_phase|kube_pod_deletion_timestamp|kube_pod_info|kube_persistentvolumeclaim_status_phase|kube_persistentvolumeclaim_info|kube_pod_spec_volumes_persistentvolumeclaims_info);[^;]*;kube-prometheus-stack-kube-state-metrics;http)'
                 action: keep
