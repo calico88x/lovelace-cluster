@@ -101,6 +101,9 @@ The remote-write allowlist permits:
 - Metrics from the `liquidsoap-metrics` job in the `radio` namespace.
 - The dedicated NovaLabs heartbeat for the Lovelace cluster.
 
+Selected kube-state-metrics observations are also permitted
+by the Kubernetes health telemetry contract below.
+
 Other Kubernetes metrics remain excluded from this pipeline.
 
 ### Heartbeat recording contract
@@ -287,6 +290,181 @@ The heartbeat establishes recent source rule evaluation
 and delivery. Independent source reachability monitoring,
 workload availability monitoring and transport security
 remain separate responsibilities.
+
+
+## Kubernetes health telemetry
+
+Development checkpoint: 2026-12-05.
+
+The existing Lovelace kube-state-metrics deployment provides
+Kubernetes object state observations to the in-cluster
+Prometheus instance.
+
+Selected observations are forwarded to central Prometheus
+using the existing remote-write connection.
+
+No additional exporter or remote-write destination is required.
+
+### Source contract
+
+| Property | Value |
+| --- | --- |
+| Cluster | lovelace |
+| kube-state-metrics version | 2.14.0 |
+| Helm chart version | 66.2.2 |
+| Scrape job | kube-state-metrics |
+| Service | kube-prometheus-stack-kube-state-metrics |
+| Endpoint | http |
+| Scrape interval | 30 seconds |
+| Scrape timeout | 10 seconds |
+| Honor labels | true |
+
+The remote-write policy requires the expected job,
+Service and endpoint labels for Kubernetes health metrics.
+
+Application namespace and pod labels are preserved.
+
+Exporter pod names and IP addresses are not fixed
+selection requirements because they can change during
+normal Kubernetes reconciliation.
+
+### Permitted metric families
+
+Exporter availability:
+
+- `up`
+
+Node readiness:
+
+- `kube_node_status_condition`
+
+Deployment availability:
+
+- `kube_deployment_spec_replicas`
+- `kube_deployment_status_replicas_available`
+
+StatefulSet availability:
+
+- `kube_statefulset_replicas`
+- `kube_statefulset_status_replicas_ready`
+
+DaemonSet availability:
+
+- `kube_daemonset_status_desired_number_scheduled`
+- `kube_daemonset_status_number_ready`
+
+Pod health:
+
+- `kube_pod_container_status_waiting_reason`
+- `kube_pod_init_container_status_waiting_reason`
+- `kube_pod_status_unschedulable`
+- `kube_pod_status_phase`
+- `kube_pod_deletion_timestamp`
+- `kube_pod_info`
+
+Storage health:
+
+- `kube_persistentvolumeclaim_status_phase`
+- `kube_persistentvolumeclaim_info`
+- `kube_pod_spec_volumes_persistentvolumeclaims_info`
+
+The existing radio and cluster heartbeat selections
+remain permitted.
+
+Unselected Kubernetes metric families remain excluded.
+
+### Desired-state monitoring
+
+Central alert evaluation will compare observed workload
+availability against Kubernetes desired replica counts.
+
+Intentionally scaled-down workloads must not generate
+replica-shortfall alerts.
+
+At discovery, the Minecraft Paper StatefulSet and its
+Alloy Deployment were intentionally scaled to zero.
+
+Completed Job pods must not be classified as failed
+continuous workloads.
+
+All four existing StorageClasses use WaitForFirstConsumer
+binding. A Pending PVC without an active consumer does
+not independently establish storage failure.
+
+Central alert definitions are maintained separately in
+the NovaLabs/dockerlxc-infrastructure repository.
+
+### Validation
+
+Run the selection regression:
+
+    python monitoring/tests/test_remote_write.py
+
+Render both monitoring overlays:
+
+    kubectl kustomize monitoring/controllers/staging
+    kubectl kustomize monitoring/configs/staging
+
+Validate against the Kubernetes API without persisting
+changes:
+
+    kubectl apply --server-side --dry-run=server -k monitoring/controllers/staging
+    kubectl apply --server-side --dry-run=server -k monitoring/configs/staging
+
+### Pre-deployment acceptance
+
+- Baseline revision: `0a3dd25`.
+- Baseline selection regression: 12/12 passed.
+- Extended selection regression: 23/23 passed.
+- Monitoring controller rendering passed.
+- Monitoring configuration rendering passed.
+- Kubernetes API server-side validation passed.
+- Existing radio selection preserved by regression.
+- Existing cluster heartbeat selection preserved by regression.
+- Seventeen Kubernetes health metric families permitted.
+
+The selection regression uses Python regular expressions.
+Native Prometheus configuration loading and end-to-end
+delivery remain subject to deployment acceptance.
+
+### Limitations
+
+Successful kube-state-metrics scraping does not
+independently establish Kubernetes informer freshness.
+
+Internal list/watch telemetry was not observed in
+source Prometheus during discovery.
+
+Pod waiting and unschedulable metric metadata was
+available, but active failure observations were not
+present during discovery.
+
+Flux reconciliation and cert-manager certificate
+telemetry remain separate integration checkpoints.
+
+### Deployment and rollback
+
+Deploy the source telemetry contract before activating
+dependent central alert rules.
+
+After Flux reconciliation, verify:
+
+- Successful HelmRelease reconciliation.
+- Successful Prometheus configuration reload.
+- Expected kube-state-metrics observation labels.
+- Fresh Kubernetes health observations in central Prometheus.
+- Continued radio and heartbeat delivery.
+- Remote-write queue health.
+- Monitoring workload identity and restart continuity.
+
+Rollback through a reviewed Git revert and Flux
+reconciliation.
+
+Disable dependent central alert consumers before
+removing their source telemetry contract.
+
+Production deployment and end-to-end acceptance
+remain pending.
 
 ## Logging
 
