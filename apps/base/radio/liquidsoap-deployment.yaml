@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: liquidsoap
-          image: savonet/liquidsoap:v2.4.6
+          image: savonet/liquidsoap:v2.4.7
 
           ports:
             - name: metrics
