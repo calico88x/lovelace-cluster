@@ -405,11 +405,24 @@ Render both monitoring overlays:
     kubectl kustomize monitoring/controllers/staging
     kubectl kustomize monitoring/configs/staging
 
-Validate against the Kubernetes API without persisting
-changes:
+Validate the monitoring controllers against the
+Kubernetes API without persisting changes:
 
-    kubectl apply --server-side --dry-run=server -k monitoring/controllers/staging
-    kubectl apply --server-side --dry-run=server -k monitoring/configs/staging
+    kubectl apply --server-side --dry-run=server --force-conflicts -k monitoring/controllers/staging
+
+Force-conflicts is permitted exclusively during server-side
+dry-run validation because Flux owns the live HelmRelease.
+
+Render the monitoring configuration overlay and validate
+its three non-Secret resources separately using server-side
+dry run.
+
+The two existing SOPS-encrypted Grafana Secrets are excluded
+from direct API validation. Flux remains responsible for
+decrypting and applying those resources.
+
+Never use the dry-run validation procedure to apply
+production changes directly.
 
 ### Pre-deployment acceptance
 
@@ -418,7 +431,11 @@ changes:
 - Extended selection regression: 23/23 passed.
 - Monitoring controller rendering passed.
 - Monitoring configuration rendering passed.
-- Kubernetes API server-side validation passed.
+- GitOps-aware controller server-side dry run passed.
+- All three non-Secret monitoring resources passed server-side dry run.
+- Existing SOPS-encrypted Secrets intentionally excluded.
+- All six core node-pool placement constraints preserved.
+- Existing heartbeat resource unchanged.
 - Existing radio selection preserved by regression.
 - Existing cluster heartbeat selection preserved by regression.
 - Seventeen Kubernetes health metric families permitted.
@@ -462,6 +479,37 @@ reconciliation.
 
 Disable dependent central alert consumers before
 removing their source telemetry contract.
+
+### Pre-deployment runtime baseline
+
+Captured on 2026-12-05 at approximately 20:40 EST.
+
+| Property | Baseline |
+| --- | --- |
+| Feature revision | ea4d050 |
+| Production revision | 0a3dd25 |
+| Helm release revision | v9 |
+| Monitoring containers Ready | 11/11 |
+| Flux Kustomizations Ready | 5/5 |
+| HelmReleases Ready | 2/2 |
+| Configuration reload successful | 1 |
+| Configuration reload timestamp | 1796511252.5707624 |
+| Remote-write queue identity | 744951 |
+| Pending samples | 40 |
+| Failed samples | 0 |
+| Retried samples | 0 |
+| Highest sent timestamp age | 32.886s |
+| Icecast series | 17 |
+| Liquidsoap series | 25 |
+| kube-state-metrics up | 1 |
+| Heartbeat age | 2.869s |
+
+Monitoring pod UIDs, container start timestamps,
+readiness and restart counts were captured in the
+operator workstation's temporary baseline file.
+
+The pending sample count is a point-in-time observation,
+not evidence of sustained queue accumulation.
 
 Production deployment and end-to-end acceptance
 remain pending.
