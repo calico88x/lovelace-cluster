@@ -511,8 +511,93 @@ operator workstation's temporary baseline file.
 The pending sample count is a point-in-time observation,
 not evidence of sustained queue accumulation.
 
-Production deployment and end-to-end acceptance
-remain pending.
+### Production deployment acceptance
+
+Accepted on 2026-12-05.
+
+| Property | Accepted result |
+| --- | --- |
+| Implementation revision | ea4d050 |
+| Pre-deployment documentation | 874bf10 |
+| Pull request | 153 |
+| Production revision | 3e12ead |
+| Helm release revision | v10 |
+| Helm chart version | 66.2.2, unchanged |
+| Flux Kustomizations Ready | 5/5 |
+| HelmReleases Ready | 2/2 |
+| Native configuration reload | Successful |
+| Reload timestamp | 1796521513.5739512 |
+| Remote-write queue | 1a0f5a |
+| WAL replay duration | 1.860s |
+| Pending samples | 0 |
+| Failed samples | 0 |
+| Retried samples | 0 |
+| Highest sent timestamp age | 26.041s |
+| Monitoring containers Ready | 11/11 |
+| Monitoring runtime identities | Unchanged |
+| Received Kubernetes series | 303 |
+| Active Kubernetes metric families | 13 of 17 |
+| Stable cardinality checks | 10/10 passed |
+| Kubernetes observation age | 26.002s |
+| Unexpected metric families | None observed |
+| Central Prometheus container | 902bdd4049f0 |
+| Central Prometheus restarts | 0 |
+
+Native Prometheus configuration loading completed at
+20:45:13 EST following asynchronous Operator and
+configuration-reloader propagation.
+
+The initial configuration inspection preceded the reload.
+No corrective deployment or manual restart was required.
+
+Monitoring pod UIDs, container start timestamps,
+readiness and restart counts matched the pre-deployment
+baseline.
+
+The receiving-side inventory confirmed the expected
+source Prometheus and replica identities, application
+namespaces and Kubernetes object labels.
+
+### Temporal continuity acceptance
+
+Three consecutive receiving-side observations,
+approximately 35 seconds apart, confirmed advancing
+timestamps for kube-state-metrics, Icecast, Liquidsoap
+and the cluster heartbeat.
+
+All four streams remained within the 120-second
+freshness acceptance limit.
+
+Icecast retained 17 series and Liquidsoap retained
+25 series.
+
+Historical continuity was evaluated from
+20:42:30 to 20:47:30 EST at five-second resolution,
+covering the native configuration transition.
+
+| Stream | Evaluation points | Maximum age |
+| --- | --- | --- |
+| Icecast | 61/61 | 25.228s |
+| Liquidsoap | 61/61 | 28.782s |
+| Cluster heartbeat | 61/61 | 26.657s |
+
+Both radio targets remained up at every evaluation point.
+The heartbeat produced eleven distinct timestamp values.
+
+These checks establish stored sample availability and
+freshness at the evaluated points, not guaranteed
+zero transient transport delay.
+
+Four conditional pod failure or deletion metric
+families were absent during acceptance. Active failure
+delivery for those families remains unverified.
+
+Successful scraping does not independently establish
+Kubernetes informer freshness.
+
+The source Kubernetes health telemetry deployment
+is accepted. Central Kubernetes health alert evaluation
+remains a separate consumer-side development checkpoint.
 
 ## Logging
 
