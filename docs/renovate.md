@@ -71,26 +71,62 @@ The root `renovate.json` enables Kubernetes YAML discovery. Renovate inspects ap
 
 ### Renovate container image lifecycle
 
+Effective December 9, 2026, Renovate is an intentional exception
+to the cluster's version-pinned container image policy.
+
 The CronJob manifest at
 `infrastructure/controllers/base/renovate/cronjob.yaml`
-uses an explicitly versioned Renovate image with
-`imagePullPolicy: IfNotPresent`.
+uses the following configuration:
 
-Do not use the mutable `latest` tag. Image upgrades should be
-reviewed and merged through the normal Forgejo/Flux workflow,
-rather than being introduced implicitly by hourly CronJob runs.
+```yaml
+image: renovate/renovate:latest
+imagePullPolicy: Always
+```
 
-The Kubernetes manager in `renovate.json` discovers YAML image
-references. Verify that future Renovate image updates are
-proposed as pull requests, including updates to its own CronJob.
+Each new CronJob container resolves the current image digest
+against the upstream registry. Existing cached image layers
+can be reused, while missing layers are downloaded as needed.
 
-Version pinning makes deployments predictable but does not
-automatically remove historical image layers. Kubelet handles
-unused image cleanup according to the node-level retention
-policy described in [Operations](operations.md#k3s-image-garbage-collection).
+The repository configuration explicitly excludes this image
+from Renovate dependency update pull requests. All other
+eligible dependencies remain under normal Renovate management.
 
-A version tag can still be republished; digest pinning provides
-stronger immutability where required.
+Flux continues to manage the declarative CronJob configuration,
+but the runtime image version is resolved independently of Git.
+
+#### Image retention
+
+The previous version-pinning policy was introduced to mitigate
+container image storage growth.
+
+Following the November 17, 2026 garbage collection changes,
+unused image retention is managed by the node-level policy
+described in [Operations](operations.md#k3s-image-garbage-collection).
+
+Garbage collection does not guarantee immediate removal of
+superseded images.
+
+#### Operational trade-offs
+
+- Runtime image versions can change without a Git commit.
+- Container startup depends on upstream registry availability.
+- Upstream breaking changes may disrupt scheduled Renovate runs.
+- Exact deployment reproducibility is not guaranteed.
+
+#### Rollback
+
+If an upstream release causes a regression, identify a known
+working image version or digest and explicitly pin it in the
+CronJob manifest through the normal Forgejo/Flux workflow.
+
+Prefer digest pinning for deterministic rollback and use
+`imagePullPolicy: IfNotPresent` for the pinned image.
+
+The repository package exclusion remains active during rollback
+to prevent automated updates from overriding the temporary pin.
+
+Validate the next Renovate Job and inspect its logs before
+restoring the automatic image refresh policy.
 
 ### Flux installation update policy
 

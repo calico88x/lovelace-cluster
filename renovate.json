@@ -1,20 +1,37 @@
 {
-    "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-    "kubernetes": {
-        "fileMatch": [
-            "\\.yaml$"
-        ]
-    },
-    "packageRules": [
-        {
-            "description": "Manage generated Flux components as a coordinated release",
-            "matchManagers": [
-                "kubernetes"
-            ],
-            "matchFileNames": [
-                "clusters/staging/flux-system/gotk-components.yaml"
-            ],
-            "enabled": false
-        }
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "kubernetes": {
+    "managerFilePatterns": [
+      "/\\.yaml$/"
     ]
+  },
+  "packageRules": [
+    {
+      "description": "Manage generated Flux components as a coordinated release",
+      "matchManagers": [
+        "kubernetes"
+      ],
+      "matchFileNames": [
+        "clusters/staging/flux-system/gotk-components.yaml"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Manage Renovate runtime image through Kubernetes image pulls",
+      "matchManagers": [
+        "kubernetes"
+      ],
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "renovate/renovate",
+        "docker.io/renovate/renovate"
+      ],
+      "matchFileNames": [
+        "infrastructure/controllers/base/renovate/cronjob.yaml"
+      ],
+      "enabled": false
+    }
+  ]
 }
