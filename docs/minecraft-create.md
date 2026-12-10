@@ -350,8 +350,139 @@ The full backup resides on the same physical filesystem as production.
 It is a maintenance rollback checkpoint, not off-node disaster recovery.
 A full restoration test was not performed.
 
-Functional acceptance and post-start configuration persistence
-verification remain pending until GitOps reconciliation is restored.
+### Production acceptance: 2026-12-10
+
+Remediation PR #159 was merged into authoritative Forgejo main.
+
+- Remediation commit: 86692da1fb61aa232e0bbe10545c03ed7b72c4f1
+- Deployment revision: b7d35dd6d643ac25b8f10907fffca9755a3bee51
+
+Both temporarily suspended Flux Kustomizations were resumed.
+All five Kustomizations reported Ready=True and Suspended=False
+at the deployment revision.
+
+The Create StatefulSet returned to its declared replica count of one.
+All four Minecraft pod containers became ready with zero restarts.
+
+Minecraft completed application startup at 14:24:01 EST.
+
+#### Configuration persistence
+
+Post-start verification confirmed:
+
+- The remediated configuration retained its expected SHA-256.
+- Connectivity malformed traffic detection remained disabled.
+- No unrelated configuration values changed.
+- The original configuration backup remained intact.
+- The Connectivity 7.6 JAR retained its original checksum.
+- Configuration ownership and permissions remained 1000:1000 and 0664.
+- Online authentication and whitelist enforcement remained enabled.
+
+The CurseForge and NeoForge startup lifecycle did not overwrite
+the remediated configuration.
+
+#### Protocol acceptance
+
+All five Minecraft Java Edition status protocol tests passed.
+
+| Source | Destination | Result | Response time |
+| --- | --- | --- | --- |
+| Lovelace | Minecraft pod | Pass | 10.2 ms |
+| Lovelace | Minecraft ClusterIP | Pass | 4.7 ms |
+| Playit network namespace | Minecraft pod | Pass | 4.5 ms |
+| Playit network namespace | Minecraft ClusterIP | Pass | 4.2 ms |
+| Lovelace | Public Playit endpoint | Pass | 640.3 ms |
+
+Each test returned a valid Minecraft 1.21.1 status response
+using protocol version 767.
+
+The measured response times are individual acceptance measurements,
+not sustained latency benchmarks or service-level objectives.
+
+#### Proxy identity preservation
+
+The existing Playit process remained running throughout maintenance.
+
+| Property | Preserved value |
+| --- | --- |
+| Pod | playit-5b6474fd69-hjsr4 |
+| Pod UID | 59b779e1-2c64-4e7b-929d-2ad6692bc65f |
+| Pod IP | 10.42.0.142 |
+| Runtime PID | 643409 |
+| Container restart count | 0 |
+
+The Minecraft backend pod IP changed from 10.42.1.205 to 10.42.1.3
+as expected following StatefulSet recreation.
+
+The original Playit source address successfully completed both
+direct backend and ClusterIP status requests after remediation.
+
+No Playit restart, image downgrade, firewall modification or
+periodic restart workaround was required.
+
+#### Monitoring and authenticated login
+
+The central Prometheus MinecraftPublicEndpointDown rule reported:
+
+- State: inactive
+- Health: ok
+- Last error: null
+- Active alerts: none
+- Last evaluation: 2026-12-10T19:25:37.586827747Z
+
+An authorized player successfully authenticated and joined at
+14:28:09 EST through the unchanged Playit source IP, 10.42.0.142.
+
+RCON independently confirmed one connected player.
+
+No new malformed traffic blocking messages were found in the
+inspected post-start log interval.
+
+#### Acceptance disposition
+
+Immediate functional production acceptance passed.
+
+The investigation confirmed that Connectivity blocked the shared
+Playit source address. Service recovery without restarting Playit
+supports this diagnosis.
+
+Restarting Minecraft also cleared its in-memory blocking state.
+Immediate recovery therefore does not independently establish the
+long-term effectiveness of disabling malformed traffic detection.
+
+The original malformed traffic trigger remains unconfirmed.
+
+### Stability observation
+
+Status: pending.
+
+Observation window:
+
+- Start: 2026-12-10 14:28 EST
+- Earliest completion: 2026-12-13 14:28 EST
+- Duration: 72 hours
+
+Review public endpoint monitoring history, Connectivity logs,
+Playit restart history and persistent configuration integrity.
+
+Distinguish unrelated availability incidents from recurrence of
+the Connectivity shared-source blocking mechanism.
+
+Do not mark stability acceptance complete until the observation
+window has elapsed and its evidence has been reviewed.
+
+### Outstanding follow-up work
+
+- Rotate Playit credentials exposed during incident diagnostics.
+- Audit public monitoring handshake compatibility.
+- Evaluate alternative pre-authentication traffic protection.
+- Establish automated off-node Minecraft backups.
+- Investigate the prolonged Kubernetes pod termination delay.
+- Record independently verified SSH worker host trust in the
+  NovaLabs security documentation.
+
+Retain the verified cold maintenance backup until its retention
+disposition has been explicitly reviewed.
 
 Rollback requires restoring the original configuration before a
 second controlled restart. Reverting the Git commit alone does not
