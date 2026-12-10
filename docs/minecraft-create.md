@@ -154,6 +154,224 @@ The reverse GitOps change must:
 
 The public Playit address remains unchanged in both modes.
 
+## Connectivity proxy compatibility
+
+### Incident: 2026-12-10
+
+Connectivity 7.6, bundled with the All of Create modpack, provides
+malformed traffic detection and source-IP blocking.
+
+All public connections forwarded through Playit appear to Minecraft
+as connections from the Playit pod IP. Blocking that shared address
+therefore makes the public Minecraft endpoint unavailable to all users.
+
+Confirmed historical blocking events:
+
+| Date | Local time | Blocked address |
+| --- | --- | --- |
+| 2026-10-24 | 21:39:23 | 10.42.0.5 |
+| 2026-12-08 | 18:54:53 | 10.42.0.10 |
+| 2026-12-09 | 08:37:23 | 10.42.0.128 |
+| 2026-12-10 | 04:58:23 | 10.42.0.142 |
+
+The December 10 investigation verified:
+
+- Playit remained running with zero container restarts.
+- Kubernetes DNS and Service routing were functional.
+- Direct Minecraft protocol requests from Lovelace succeeded.
+- Requests originating from the Playit network namespace failed.
+- Packet captures confirmed TCP forwarding to Minecraft.
+- Connectivity explicitly logged blocking the current Playit pod IP.
+
+Earlier Playit API HTTP 502 and 522 errors were also observed, but
+their causal relationship to this incident was not established.
+
+All recorded blocking events align with the public monitoring
+request cadence. Monitoring is a suspected contributor, not a
+confirmed original trigger.
+
+### Configuration policy
+
+Disable only Connectivity's malformed traffic detector:
+
+    /data/config/connectivity.json
+    .malformedtraffic.enabled = false
+
+The remaining Connectivity features and the installed mod version
+are preserved.
+
+This is a deliberate security exception for the shared proxy
+architecture. Minecraft online authentication and player whitelist
+enforcement must remain enabled.
+
+The exception removes application-level malformed traffic protection.
+Authentication and whitelisting do not replace that protection.
+
+The configuration resides on the persistent Create data volume.
+It is not automatically reconciled by Flux. Revalidate this policy
+after modpack upgrades, configuration regeneration or storage recovery.
+
+Do not whitelist the entire Kubernetes pod CIDR or introduce
+periodic Playit restarts to work around this issue.
+
+### Remediation and rollback
+
+The version-specific operational script is:
+
+`operations/minecraft/connectivity-remediation.sh`
+
+It supports three modes:
+
+- `inspect`: validate and display the audited configuration.
+- `apply`: preserve the original and disable the detector.
+- `rollback`: restore the audited original configuration.
+
+The backup is stored at:
+
+`/data/maintenance-backups/connectivity-20261210/connectivity.json.original`
+
+The script validates checksums and JSON structure, preserves file
+ownership and permissions, and uses same-directory atomic replacement
+for both the configuration and its original backup.
+
+Repeated application validates the complete expected configuration
+before reporting success. Unexpected configuration drift causes the
+operation to fail closed.
+
+Run only one remediation operation at a time. Do not concurrently
+edit the Connectivity configuration through another session.
+
+Inspection mode may be executed inside the Create Minecraft container
+through an authorized Kubernetes administrative session.
+
+For apply and rollback, prefer cold maintenance on k8s-worker-01
+to avoid concurrent writes by Minecraft or its mods.
+
+### Cold maintenance procedure
+
+1. Verify the worker storage mount and available capacity.
+2. Verify the remediation script against its audited SHA-256.
+3. Adapt only the CONFIG, MOD and BACKUP_DIR paths from /data/
+   to /srv/minecraft-create/data/.
+4. Confirm zero connected players and record the workload baseline.
+5. Suspend the flux-system and apps Kustomizations.
+6. Execute an acknowledged RCON save-all flush.
+7. Scale the Create StatefulSet to zero and wait for pod deletion.
+8. Verify that no minecraft-create-0 runtime containers remain.
+9. Confirm that remaining observability workloads do not mount
+   the Minecraft persistent data.
+10. Create and verify a complete cold backup outside the PVC directory.
+11. Execute the checksum-verified offline script in apply or rollback mode.
+12. Verify configuration semantics, checksums, ownership and permissions.
+13. Merge the reviewed GitOps configuration revision change.
+14. Resume Flux reconciliation and restore the declared replica count.
+15. Perform functional acceptance without restarting Playit.
+
+The temporary Flux suspension is an operational maintenance exception.
+Infrastructure and monitoring Kustomizations remain active.
+Do not leave either suspended Kustomization paused after maintenance.
+
+The worker requires jq, GNU tar, sha256sum and standard filesystem
+utilities. The December 10 maintenance installed Debian's jq package
+version 1.7.1-6+deb13u4 without upgrading other packages.
+
+The configuration backup does not replace a world backup.
+
+### Maintenance execution record: 2026-12-10
+
+The remediation script passed all 14 isolated execution tests,
+including exact rollback, idempotency, configuration drift rejection,
+modified JAR rejection and corrupted backup rejection.
+
+The production server acknowledged save-all flush. Persisted shutdown
+logs confirmed all dimensions were saved, Distant Horizons database
+connections were closed and mod I/O workers stopped.
+
+Pod termination took approximately 301 seconds. The application-level
+save and shutdown sequence completed earlier. The remaining termination
+delay is unresolved and should be investigated separately.
+
+Alloy remained operational and had no Minecraft persistent data mount.
+
+A complete uncompressed cold backup was created at:
+
+    /srv/minecraft-create/backups/2026-12-10-connectivity/
+
+The backup contains:
+
+- minecraft-create-data.tar
+- SHA256SUMS
+- archive-inventory.txt
+
+The archive is approximately 10 GiB and contains 5,664 entries.
+GNU tar comparison against the stopped production source reported
+no differences. All three Distant Horizons SQLite databases were
+verified in the archive inventory.
+
+The archive and its verification files are root-owned with mode 0600.
+The backup directory is root-owned with mode 0700.
+
+Archive SHA-256:
+
+    ca0671f20a78bdd6d594e98f2d7bf324a0cd895b4bbc443ab01628a899ad8298
+
+Original configuration SHA-256:
+
+    6b95731807c56659d67f5c439439493834d0c42ad33baf23ef60d45bb7e73202
+
+Remediated configuration SHA-256:
+
+    4aee901f9111859bf9d5f870f08e5de2c9707c1d18c0e67ef0d69e2fd0b29ee0
+
+Unchanged Connectivity 7.6 JAR SHA-256:
+
+    2366973ddae5ba00b9ba15a26e5b610a6648038b9f2549bf81b9ae61342b281a
+
+Repository remediation script SHA-256:
+
+    2b99bbf8574ac74fa001a3d2dda9867dbb0bd6f2308d8b614cc591e3bd1cb94a
+
+Offline path-adapted script SHA-256:
+
+    f17f2656886688c027f0511081524092d8b79825e639281161265bdc2aa07d27
+
+Production configuration remediation passed at approximately
+14:15 EST on December 10, 2026.
+
+The resulting configuration matched the isolated test fingerprint.
+Only malformedtraffic.enabled changed. The original configuration
+backup and mod JAR passed checksum verification. Both configuration
+files retained numeric ownership 1000:1000 and permissions 0664.
+
+Online authentication, player whitelisting and enforced whitelist
+settings remained unchanged.
+
+The full backup resides on the same physical filesystem as production.
+It is a maintenance rollback checkpoint, not off-node disaster recovery.
+A full restoration test was not performed.
+
+Functional acceptance and post-start configuration persistence
+verification remain pending until GitOps reconciliation is restored.
+
+Rollback requires restoring the original configuration before a
+second controlled restart. Reverting the Git commit alone does not
+restore PVC-resident configuration.
+
+### Acceptance criteria
+
+- Connectivity malformed traffic detection is disabled.
+- Other configuration values remain unchanged.
+- Original configuration backup passes checksum verification.
+- Minecraft online authentication and whitelist enforcement remain enabled.
+- Direct backend and ClusterIP protocol checks succeed.
+- Protocol checks from the Playit network namespace succeed.
+- Public Minecraft status queries succeed.
+- An authorized player can connect.
+- The existing Playit pod remains unchanged during recovery.
+- No recurrence is observed during the subsequent 72-hour observation period.
+
+Acceptance results must be recorded after deployment.
+
 ## Validation
 
 Validate the Paper overlay:
