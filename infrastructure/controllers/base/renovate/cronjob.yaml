@@ -12,8 +12,8 @@ spec:
         spec:
           containers:
             - name: renovate
-              image: renovate/renovate:45.17.1
-              imagePullPolicy: IfNotPresent
+              image: renovate/renovate:latest
+              imagePullPolicy: Always
               args:
                 - NovaLabs/lovelace-cluster
 
