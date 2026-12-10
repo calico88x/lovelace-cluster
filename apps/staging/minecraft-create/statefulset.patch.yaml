@@ -7,7 +7,7 @@ spec:
   template:
     metadata:
       annotations:
-        minecraft.caliconet/config-revision: "distant-horizons-3.2.0-b-dh-metrics-v1"
+        minecraft.caliconet/config-revision: "distant-horizons-3.2.0-b-dh-metrics-v1-connectivity-v1"
 
     spec:
       nodeSelector:
